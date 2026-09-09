@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class GameplayManager : MonoBehaviour
@@ -84,11 +85,44 @@ public class GameplayManager : MonoBehaviour
                 continue;
             }
 
-            opponentBoard.RemoveCard(row, column);
-            DeckManager.Instance.AddToDiscard(targetCard.Identity, playedByPlayer);
-            Destroy(targetCard.gameObject);
+            // Karte bleibt bis zum Ende der Aufloese-Animation im Board sichtbar
+            // und wird erst danach tatsaechlich entfernt, geloescht und in den Discard-Pile gelegt.
+            StartCoroutine(StealCardRoutine(opponentBoard, row, column, targetCard, playedByPlayer));
         }
         EventManager.CardStolen();
+    }
+
+    /// <summary>
+    /// Spielt den Dissolve-Effekt auf der gestohlenen Karte ab und entfernt sie erst danach
+    /// aus dem Board, legt sie in den Discard-Pile und zerstoert das GameObject.
+    /// </summary>
+    private IEnumerator StealCardRoutine(GameBoard opponentBoard, int row, int column, CardData targetCard, bool playedByPlayer)
+    {
+        CardDissolveEffect dissolveEffect = targetCard.GetComponent<CardDissolveEffect>();
+        if (dissolveEffect == null)
+        {
+            dissolveEffect = targetCard.gameObject.AddComponent<CardDissolveEffect>();
+        }
+        AudioSource audioSource = targetCard.GetComponent<AudioSource>();
+        if (audioSource != null)
+        {
+            audioSource.Play();
+        }
+        bool dissolveFinished = false;
+        dissolveEffect.Dissolve(onComplete: () => dissolveFinished = true);
+        yield return new WaitUntil(() => dissolveFinished);
+
+        if (opponentBoard.GetCard(row, column) == targetCard)
+        {
+            opponentBoard.RemoveCard(row, column);
+        }
+
+        DeckManager.Instance.AddToDiscard(targetCard.Identity, playedByPlayer);
+
+        if (targetCard != null)
+        {
+            Destroy(targetCard.gameObject);
+        }
     }
 
     //------------------------------- Getters -------------------------------//
