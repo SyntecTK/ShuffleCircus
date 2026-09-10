@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Tables;
 using UnityEngine.Localization.Settings;
+using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using System.Collections;
@@ -13,6 +14,7 @@ public class DialogueManager : Singleton<DialogueManager>
     [SerializeField, ReadOnly] private Dialogue currentDialogue;
     [SerializeField, ReadOnly] private StringTable currentStringTable;
     private int currentLineIndex;
+    private int _requestToken;
 
     private GameObject _dialogueContainer;
     private TMP_Text _dialogueText;
@@ -71,8 +73,16 @@ public class DialogueManager : Singleton<DialogueManager>
     public void StartDialogue(Dialogue dialogue)
     {
         currentDialogue = dialogue;
-        currentStringTable = LocalizationSettings.StringDatabase.GetTable(currentDialogue.tableCollectionName);
         currentLineIndex = 0;
+        int token = ++_requestToken;
+
+        var tableOp = LocalizationSettings.StringDatabase.GetTableAsync(currentDialogue.tableCollectionName);
+        tableOp.Completed += handle =>
+        {
+            if (token != _requestToken) return;
+            currentStringTable = handle.Result;
+        };
+
         DisplayCurrentLine();
     }
 
@@ -98,6 +108,7 @@ public class DialogueManager : Singleton<DialogueManager>
 
     private void EndDialogue()
     {
+        _requestToken++;
         currentDialogue = null;
         currentStringTable = null;
         _dialogueText.text = string.Empty;
@@ -107,14 +118,29 @@ public class DialogueManager : Singleton<DialogueManager>
     private void OnLocaleChanged(Locale locale)
     {
         if (currentDialogue == null) return;
-        currentStringTable = LocalizationSettings.StringDatabase.GetTable(currentDialogue.tableCollectionName);
-        DisplayCurrentLine();
+        int token = ++_requestToken;
+
+        var tableOp = LocalizationSettings.StringDatabase.GetTableAsync(currentDialogue.tableCollectionName);
+        tableOp.Completed += handle =>
+        {
+            if (token != _requestToken) return;
+            currentStringTable = handle.Result;
+            DisplayCurrentLine();
+        };
     }
 
     private void DisplayCurrentLine()
     {
-        string key = $"{currentDialogue.keyPrefix}_{currentLineIndex + 1:00}";
-        _dialogueText.text = LocalizationSettings.StringDatabase.GetLocalizedString(currentDialogue.tableCollectionName, key);
+        int token = _requestToken;
+        int lineIndex = currentLineIndex;
+        string key = $"{currentDialogue.keyPrefix}_{lineIndex + 1:00}";
+
+        var stringOp = LocalizationSettings.StringDatabase.GetLocalizedStringAsync(currentDialogue.tableCollectionName, key);
+        stringOp.Completed += handle =>
+        {
+            if (token != _requestToken || currentLineIndex != lineIndex) return;
+            _dialogueText.text = handle.Result;
+        };
 
         DialogueLine line = currentDialogue.lines[currentLineIndex];
         if (line.characterPortrait != null) _characterPortrait.sprite = line.characterPortrait;
