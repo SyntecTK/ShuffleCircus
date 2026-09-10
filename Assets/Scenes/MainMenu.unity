@@ -801,7 +801,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '- PROTOTYPE -'
+  m_text: '- DEMO -'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 3c1dc9be4d0d27144a3044c759904c8a, type: 2}
   m_sharedMaterial: {fileID: -4159119236135752911, guid: 3c1dc9be4d0d27144a3044c759904c8a, type: 2}

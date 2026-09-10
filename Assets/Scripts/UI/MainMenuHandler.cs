@@ -27,12 +27,12 @@ public class MainMenuHandler : MonoBehaviour
 
     public void OpenDiscord()
     {
-        Application.OpenURL("https://discord.gg/UBJ3N57rW");
+        Application.OpenURL("https://discord.gg/8tJWg3emdG");
     }
 
     public void OpenFeedbackFormular()
     {
-        Application.OpenURL("https://docs.google.com/forms/d/e/1FAIpQLSc7xMaxTgi1FGNSY-f8XovB5rBEURyU30VkiExLBqsuF_Qypg/viewform?usp=publish-editor");
+        Application.OpenURL("https://docs.google.com/forms/d/e/1FAIpQLScHK-lpbKGZrApis12lcPz6JtrnGYX1LrikQXhGsI6woD_8cg/viewform?usp=header");
     }
 
     public void ExitGame()

@@ -8,7 +8,7 @@
   </head>
   <body>
     <div id="unity-container">
-      <canvas id="unity-canvas" width={{{ WIDTH }}} height={{{ HEIGHT }}} tabindex="-1"></canvas>
+      <canvas id="unity-canvas" width="1920" height="1080" tabindex="-1"></canvas>
       <div id="unity-loading-bar">
         <div id="unity-progress-bar-empty">
           <div id="unity-progress-bar-full"></div>
@@ -68,15 +68,20 @@
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
         showBanner: unityShowBanner,
-        // Without this, Unity renders at devicePixelRatio 1 and the browser upscales the
-        // result to the screen's real pixel density, which is what causes the blur/pixelation.
-        devicePixelRatio: window.devicePixelRatio || 1,
+        // Decouple the WebGL render target size from the CSS/embed size so the game
+        // always renders internally at INTERNAL_WIDTH x INTERNAL_HEIGHT (see below).
+        matchWebGLToCanvasSize: false,
+        devicePixelRatio: 1,
       };
 
       // Logical game resolution (Player Settings -> Resolution and Presentation -> Default Canvas Width/Height).
-      // The canvas keeps rendering at this internal resolution; only its CSS box size is scaled below.
+      // This is the CSS/embed size (e.g. itch.io's 960x540 iframe), not the render resolution.
       var GAME_WIDTH = {{{ WIDTH }}};
       var GAME_HEIGHT = {{{ HEIGHT }}};
+
+      // Internal WebGL render target resolution, kept fixed regardless of embed size.
+      var INTERNAL_WIDTH = 1920;
+      var INTERNAL_HEIGHT = 1080;
 
       function resizeCanvas() {
         var availableWidth = container.clientWidth || window.innerWidth;
@@ -86,6 +91,12 @@
         var height = Math.floor(GAME_HEIGHT * scale);
         canvas.style.width = width + "px";
         canvas.style.height = height + "px";
+
+        // Since matchWebGLToCanvasSize is false, the render target size must be set manually.
+        if (canvas.width !== INTERNAL_WIDTH || canvas.height !== INTERNAL_HEIGHT) {
+          canvas.width = INTERNAL_WIDTH;
+          canvas.height = INTERNAL_HEIGHT;
+        }
       }
 
       window.addEventListener("resize", resizeCanvas);
