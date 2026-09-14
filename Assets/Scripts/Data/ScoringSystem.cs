@@ -43,7 +43,7 @@ public static class ScoringSystem
 
         if(isFiveCards && groupSizes[0] == 1)
         {
-            ordered = cards.Select(c => c.RankValue).ToList();
+            ordered = cards.Select(c => c.RankValue).OrderBy(v => v).ToList();
 
             bool isNormalStraight = true;
             for(int i = 1; i < ordered.Count; i++)
@@ -62,7 +62,8 @@ public static class ScoringSystem
             else
             {
                 // Allow Ace to be used as 1 for A-2-3-4-5 in placed order.
-                List<int> aceLowOrdered = ordered.Select(v => v == 14 ? 1 : v).ToList();
+                // Allow Ace to be used as 1 for A-2-3-4-5.
+                List<int> aceLowOrdered = ordered.Select(v => v == 14 ? 1 : v).OrderBy(v => v).ToList();
                 isStraight = true;
                 for(int i = 1; i < aceLowOrdered.Count; i++)
                 {

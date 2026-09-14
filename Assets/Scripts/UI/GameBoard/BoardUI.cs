@@ -174,7 +174,7 @@ public class BoardUI : MonoBehaviour
             }
         }
 
-        HandleAfkDetection();
+        //HandleAfkDetection();
     }
 
     private void HandleAfkDetection()

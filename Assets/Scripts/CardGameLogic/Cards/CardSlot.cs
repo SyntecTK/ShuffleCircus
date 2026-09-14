@@ -9,6 +9,11 @@ public class CardSlot : MonoBehaviour, IDropHandler
     private GameBoard board;
     private AudioSource audioSource;
 
+    public GameBoard Board => board;
+    public int Row => row;
+    public int Column => column;
+    public bool IsPlayerSlot => isPlayerSlot;
+
 
     private void Awake()
     {
@@ -78,6 +83,12 @@ public class CardSlot : MonoBehaviour, IDropHandler
         HandManager sourceHand = eventData.pointerDrag != null ? eventData.pointerDrag.GetComponentInParent<HandManager>() : null;
 
         if (card == null || cardDrag == null) return;
+
+        // Bereits platzierte Karten werden ausschliesslich von CardDrag verarbeitet
+        // (siehe FinishRowReorder), auch wenn ein Umsortieren-Versuch dort abgelehnt wurde
+        // (z. B. Gegnerzug). Die normale "Karte spielen"-Logik unten geht von einer Karte
+        // aus der Hand aus (sourceHand waere hier sonst null) und darf nicht greifen.
+        if (card.IsLocked) return;
 
         if (GameManager.Instance.IsPlayerTurn && !isPlayerSlot)
         {

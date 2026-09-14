@@ -17,6 +17,12 @@ public class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
     private CardData card;
     private CardHover cardHover;
     private bool isDragging;
+    private bool hasActiveDrag;
+
+    private bool isReordering;
+    private GameBoard reorderBoard;
+    private int reorderRow;
+    private int reorderCurrentColumn;
 
     public bool IsDragging => isDragging;
 
@@ -50,25 +56,46 @@ public class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
     public void OnBeginDrag(PointerEventData eventData)
     {
         if (GameManager.Instance.IsGameOver) return;
-        if(card.IsLocked) return;
+
+        originalParent = rectTransform.parent;
+        sourceSlot = originalParent.GetComponent<CardSlot>();
+
+        // Eine bereits platzierte (gesperrte) Karte darf nur vom Spieler und nur
+        // innerhalb der eigenen Reihe waehrend seines Zuges umsortiert werden.
+        isReordering = card.IsLocked;
+        if (isReordering && (sourceSlot == null || !sourceSlot.IsPlayerSlot || !GameManager.Instance.IsPlayerTurn))
+        {
+            isReordering = false;
+            return;
+        }
 
         if (cardHover != null)
         {
             cardHover.PrepareForDrag();
         }
 
-        originalParent = rectTransform.parent;
         originalSiblingIndex = rectTransform.GetSiblingIndex();
         originalAnchoredPosition = rectTransform.anchoredPosition;
         originalLocalRotation = rectTransform.localRotation;
         originalLocalScale = rectTransform.localScale;
-        sourceSlot = originalParent.GetComponent<CardSlot>();
         wasDropped = false;
         isDragging = true;
+        hasActiveDrag = true;
         rectTransform.localRotation = Quaternion.identity;
         image.raycastTarget = false;
 
-        if (sourceSlot != null && card != null)
+        if (isReordering)
+        {
+            reorderBoard = sourceSlot.Board;
+            reorderRow = sourceSlot.Row;
+            reorderCurrentColumn = sourceSlot.Column;
+            reorderBoard.RemoveCard(reorderRow, reorderCurrentColumn);
+
+            // Auf Canvas-Ebene ziehen, damit die Karte ueber den restlichen Reihen-Slots liegt.
+            rectTransform.SetParent(canvas.transform, true);
+            rectTransform.SetAsLastSibling();
+        }
+        else if (sourceSlot != null && card != null)
         {
             sourceSlot.RemoveCard(card);
         }
@@ -76,19 +103,33 @@ public class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
 
     public void OnDrag(PointerEventData eventData)
     {
-        if (GameManager.Instance.IsGameOver || canvas == null) return;
-        if(card.IsLocked) return;
+        if (!hasActiveDrag || canvas == null) return;
+        if (GameManager.Instance.IsGameOver) return;
 
         rectTransform.anchoredPosition += eventData.delta / canvas.scaleFactor;
+
+        if (isReordering)
+        {
+            UpdateRowReorder(eventData);
+        }
     }
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        if (!hasActiveDrag) return;
+
+        hasActiveDrag = false;
+        isDragging = false;
+        image.raycastTarget = true;
+
         if (GameManager.Instance.IsGameOver) return;
 
-        isDragging = false;
+        if (isReordering)
+        {
+            FinishRowReorder();
+            return;
+        }
 
-        image.raycastTarget = true;
         if (!wasDropped)
         {
             rectTransform.SetParent(originalParent, false);
@@ -100,7 +141,7 @@ public class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
             CardData cardData = GetComponent<CardData>();
             if (sourceSlot != null && cardData != null)
             {
-                sourceSlot.RestoreCard(cardData); 
+                sourceSlot.RestoreCard(cardData);
             }
         }
 
@@ -111,7 +152,66 @@ public class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDrag
         wasDropped = true;
         isDragging = false;
         card.LockCard();
-        enabled = false;
+    }
+
+    /// <summary>
+    /// Ermittelt anhand der Zeiger-X-Position die naeheste Spalte innerhalb der aktuellen Reihe.
+    /// Die Y-Position des Zeigers spielt bewusst keine Rolle, damit die Karte niemals die Reihe verlaesst.
+    /// </summary>
+    private int GetHoveredColumn(PointerEventData eventData)
+    {
+        int bestColumn = reorderCurrentColumn;
+        float bestDistance = float.MaxValue;
+
+        for (int c = 0; c < reorderBoard.Columns; c++)
+        {
+            CardSlot slot = reorderBoard.GetSlot(reorderRow, c);
+            if (slot == null) continue;
+
+            Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(eventData.pressEventCamera, slot.transform.position);
+            float distance = Mathf.Abs(screenPoint.x - eventData.position.x);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestColumn = c;
+            }
+        }
+
+        return bestColumn;
+    }
+
+    /// <summary>
+    /// Laesst den freien Slot (die Ausgangsposition der gezogenen Karte) der Hover-Spalte folgen.
+    /// Jede Karte, die dabei "ueberholt" wird, rueckt einen Slot in Richtung der alten Luecke nach.
+    /// </summary>
+    private void UpdateRowReorder(PointerEventData eventData)
+    {
+        int hoveredColumn = GetHoveredColumn(eventData);
+        if (hoveredColumn == reorderCurrentColumn) return;
+
+        int step = hoveredColumn > reorderCurrentColumn ? 1 : -1;
+        while (reorderCurrentColumn != hoveredColumn)
+        {
+            int fromColumn = reorderCurrentColumn + step;
+            CardData shiftedCard = reorderBoard.GetCard(reorderRow, fromColumn);
+            if (shiftedCard != null)
+            {
+                reorderBoard.MoveCardToSlot(reorderRow, reorderCurrentColumn, shiftedCard);
+            }
+
+            reorderBoard.RemoveCard(reorderRow, fromColumn);
+            reorderCurrentColumn = fromColumn;
+        }
+    }
+
+    private void FinishRowReorder()
+    {
+        isReordering = false;
+
+        reorderBoard.MoveCardToSlot(reorderRow, reorderCurrentColumn, card);
+        sourceSlot = reorderBoard.GetSlot(reorderRow, reorderCurrentColumn);
+
+        EventManager.BoardChanged();
     }
 
     public void RestoreToOriginalPosition()

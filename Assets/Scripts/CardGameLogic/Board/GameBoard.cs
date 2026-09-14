@@ -6,6 +6,8 @@ public class GameBoard : MonoBehaviour
     private CardSlot[,] slotGrid = new CardSlot[3, 5];
     [SerializeField] private bool isPlayerBoard;
     public bool IsPlayerBoard => isPlayerBoard;
+    public int Rows => grid.GetLength(0);
+    public int Columns => grid.GetLength(1);
 
 
     private void Awake()
@@ -57,6 +59,27 @@ public class GameBoard : MonoBehaviour
     public void RemoveCard(int row, int column)
     {
         grid[row, column] = null;
+    }
+
+    /// <summary>
+    /// Setzt eine Karte logisch und visuell in einen Slot, ohne die uebliche
+    /// "Karte spielen"-Logik (Steal-Check, Zug-Zaehler, Events) auszuloesen.
+    /// Wird fuers Umsortieren bereits platzierter Karten innerhalb einer Reihe genutzt.
+    /// </summary>
+    public void MoveCardToSlot(int row, int column, CardData card)
+    {
+        if (card == null) return;
+
+        grid[row, column] = card;
+
+        CardSlot slot = slotGrid[row, column];
+        if (slot == null) return;
+
+        Transform cardTransform = card.transform;
+        cardTransform.SetParent(slot.transform, false);
+        cardTransform.localPosition = Vector3.zero;
+        cardTransform.localRotation = Quaternion.identity;
+        cardTransform.localScale = Vector3.one;
     }
 
     public bool IsFull()
