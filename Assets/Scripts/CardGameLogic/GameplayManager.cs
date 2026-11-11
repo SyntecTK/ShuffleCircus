@@ -85,18 +85,28 @@ public class GameplayManager : MonoBehaviour
                 continue;
             }
 
-            // Karte bleibt bis zum Ende der Aufloese-Animation im Board sichtbar
-            // und wird erst danach tatsaechlich entfernt, geloescht und in den Discard-Pile gelegt.
-            StartCoroutine(StealCardRoutine(opponentBoard, row, column, targetCard, playedByPlayer));
+            // Logisch sofort aus dem Board entfernen, damit Scores, KI und Umsortieren
+            // direkt mit dem korrekten Zustand arbeiten. Visuell bleibt die Karte bis zum
+            // Ende der Aufloese-Animation sichtbar und wird erst danach geloescht und
+            // in den Discard-Pile gelegt.
+            opponentBoard.RemoveCard(row, column);
+
+            // Waehrend der Animation darf die Karte nicht mehr gezogen/umsortiert werden.
+            CardDrag cardDrag = targetCard.GetComponent<CardDrag>();
+            if (cardDrag != null)
+            {
+                cardDrag.enabled = false;
+            }
+
+            StartCoroutine(StealCardRoutine(targetCard, playedByPlayer));
         }
-        EventManager.CardStolen();
     }
 
     /// <summary>
-    /// Spielt den Dissolve-Effekt auf der gestohlenen Karte ab und entfernt sie erst danach
-    /// aus dem Board, legt sie in den Discard-Pile und zerstoert das GameObject.
+    /// Spielt den Dissolve-Effekt auf der (bereits logisch entfernten) gestohlenen Karte ab,
+    /// legt sie danach in den Discard-Pile und zerstoert das GameObject.
     /// </summary>
-    private IEnumerator StealCardRoutine(GameBoard opponentBoard, int row, int column, CardData targetCard, bool playedByPlayer)
+    private IEnumerator StealCardRoutine(CardData targetCard, bool playedByPlayer)
     {
         CardDissolveEffect dissolveEffect = targetCard.GetComponent<CardDissolveEffect>();
         if (dissolveEffect == null)
@@ -112,17 +122,16 @@ public class GameplayManager : MonoBehaviour
         dissolveEffect.Dissolve(onComplete: () => dissolveFinished = true);
         yield return new WaitUntil(() => dissolveFinished);
 
-        if (opponentBoard.GetCard(row, column) == targetCard)
-        {
-            opponentBoard.RemoveCard(row, column);
-        }
-
         DeckManager.Instance.AddToDiscard(targetCard.Identity, playedByPlayer);
 
         if (targetCard != null)
         {
             Destroy(targetCard.gameObject);
         }
+
+        // Erst jetzt ist die Karte im Discard-Pile -> Discard-Anzeige und Board-UI aktualisieren.
+        EventManager.CardStolen();
+        EventManager.BoardChanged();
     }
 
     //------------------------------- Getters -------------------------------//
